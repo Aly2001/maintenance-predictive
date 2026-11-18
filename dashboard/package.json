@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "simulate": "node --env-file=.env.local scripts/simulateur.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",
