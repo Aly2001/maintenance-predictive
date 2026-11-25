@@ -2,12 +2,9 @@ import { MESURES, STATUTS } from "./schema";
 
 // Les 3 niveaux d'état de la machine (classes Tailwind écrites en entier)
 export const NIVEAUX = [
-  { niveau: 0, nom: "Normal", titre: "Fonctionnement normal", detail: "Aucune anomalie détectée",
-    fond: "bg-emerald-600", pastille: "bg-emerald-500", texte: "text-emerald-700", doux: "bg-emerald-50", bord: "border-emerald-200" },
-  { niveau: 1, nom: "Attention", titre: "Attention", detail: "Valeurs en hausse, surveiller la machine",
-    fond: "bg-amber-500", pastille: "bg-amber-500", texte: "text-amber-700", doux: "bg-amber-50", bord: "border-amber-200" },
-  { niveau: 2, nom: "Alerte", titre: "Alerte : défaut probable", detail: "Intervention recommandée",
-    fond: "bg-red-600", pastille: "bg-red-500", texte: "text-red-700", doux: "bg-red-50", bord: "border-red-200" },
+  { niveau: 0, nom: "Normal", titre: "Fonctionnement normal", texte: "text-ok", zone: "bg-ok-zone" },
+  { niveau: 1, nom: "Attention", titre: "À surveiller", texte: "text-att", zone: "bg-att-zone" },
+  { niveau: 2, nom: "Alerte", titre: "Défaut probable", texte: "text-alerte", zone: "bg-alerte-zone" },
 ];
 
 export function niveauMesure(valeur, seuil, absolu = false) {
@@ -32,7 +29,7 @@ export function evaluer(mesure, seuils) {
   }));
   const causes = details.filter((d) => d.niveau > 0);
   const nEsp = niveauStatut(mesure?.statut);
-  if (nEsp > 0) causes.push({ cle: "statut", label: `Statut ESP32 « ${mesure.statut} »`, niveau: nEsp, valeur: null });
+  if (nEsp > 0) causes.push({ cle: "statut", label: `statut ESP32 « ${mesure.statut} »`, niveau: nEsp, valeur: null });
   const niveau = Math.max(0, nEsp ?? 0, ...details.map((d) => d.niveau));
   return { niveau, details, causes, statut: mesure?.statut ?? null };
 }

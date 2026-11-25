@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useMachine } from "@/components/MachineProvider";
-import { EnTete, Carte, Vide } from "@/components/ui";
-import Courbe from "@/components/Courbe";
+import { Plaque, Contenu, Titre, Vide } from "@/components/ui";
+import Oscilloscope from "@/components/Oscilloscope";
 import { MESURES } from "@/lib/schema";
 import { NIVEAUX, niveauMesure } from "@/lib/etat";
 import { formatValeur, formatDateHeure } from "@/lib/donnees";
@@ -15,60 +15,64 @@ export default function Historique() {
 
   const valeurs = historique.map((m) => m[cle]).filter((v) => typeof v === "number");
   const stats = valeurs.length
-    ? { min: Math.min(...valeurs), max: Math.max(...valeurs), moy: valeurs.reduce((a, b) => a + b, 0) / valeurs.length }
+    ? [["Minimum", Math.min(...valeurs)], ["Moyenne", valeurs.reduce((a, b) => a + b, 0) / valeurs.length], ["Maximum", Math.max(...valeurs)]]
     : null;
-  const dernieres = [...historique].reverse().slice(0, 20);
+  const derniers = [...historique].reverse().slice(0, 20);
+  const periode = historique[0]?.date && historique.at(-1)?.date
+    ? `du ${formatDateHeure(historique[0].date)} au ${formatDateHeure(historique.at(-1).date)}`
+    : "";
 
   return (
     <>
-      <EnTete titre="Historique" sousTitre={`${historique.length} mesures chargées`} />
+      <Plaque titre="Historique" description={`${historique.length} relevés chargés ${periode}`} />
 
-      <div className="space-y-4">
-        <div className="flex gap-2 overflow-x-auto">
+      <Contenu className="space-y-7">
+        <div className="grid grid-cols-4 border border-encre" role="tablist" aria-label="Grandeur affichée">
           {MESURES.map((m) => (
-            <button key={m.cle} onClick={() => setCle(m.cle)}
-              className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium ${cle === m.cle ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`}>
-              {m.label}
+            <button key={m.cle} role="tab" aria-selected={cle === m.cle} onClick={() => setCle(m.cle)}
+              className={`border-l border-encre px-1 py-2.5 text-[13px] font-medium first:border-l-0 md:text-[15px] ${cle === m.cle ? "bg-encre text-white" : "bg-panneau text-encre"}`}>
+              {m.court}
             </button>
           ))}
         </div>
 
-        <Carte titre={`${mesure.label} (${mesure.unite})`}>
-          <Courbe historique={historique} mesure={mesure} seuil={seuils[cle]} hauteur="h-64 md:h-80" />
-          <p className="mt-2 text-xs text-slate-500">Lignes pointillées : seuil d&apos;attention (orange) et d&apos;alerte (rouge).</p>
-        </Carte>
+        <section>
+          <Titre>{mesure.label}{mesure.unite && <span className="font-sans text-base font-normal text-gris"> en {mesure.unite}</span>}</Titre>
+          <Oscilloscope historique={historique} mesure={mesure} seuil={seuils[cle]} className="h-60 md:h-96" />
+        </section>
 
         {stats && (
-          <div className="grid grid-cols-3 gap-3">
-            {[["Minimum", stats.min], ["Moyenne", stats.moy], ["Maximum", stats.max]].map(([nom, v]) => (
-              <div key={nom} className="rounded-2xl bg-white p-3 text-center shadow-sm ring-1 ring-slate-200/60">
-                <p className="text-xs text-slate-500">{nom}</p>
-                <p className="mt-1 text-lg font-bold">{formatValeur(v, mesure.decimales)}<span className="ml-1 text-xs font-normal text-slate-500">{mesure.unite}</span></p>
+          <dl className="grid grid-cols-3 divide-x divide-trait border-y border-trait">
+            {stats.map(([nom, v]) => (
+              <div key={nom} className="px-3 py-3 first:pl-0">
+                <dt className="text-sm text-gris">{nom}</dt>
+                <dd className="font-display text-[26px] font-medium tabular-nums">{formatValeur(v, mesure.decimales)}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         )}
 
-        <Carte titre="20 dernières mesures">
-          {dernieres.length === 0 ? (
-            <Vide>Aucune mesure dans l&apos;historique pour l&apos;instant.</Vide>
+        <section>
+          <Titre>Derniers relevés</Titre>
+          {derniers.length === 0 ? (
+            <Vide>Aucun relevé pour l&apos;instant. Ils s&apos;afficheront dès que l&apos;ESP32 enverra des mesures.</Vide>
           ) : (
-            <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-              <table className="w-full min-w-[520px] text-sm">
+            <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
+              <table className="w-full min-w-[540px] bg-panneau text-[15px] tabular-nums">
                 <thead>
-                  <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
-                    <th className="py-2 pr-3 font-medium">Date</th>
-                    {MESURES.map((m) => <th key={m.cle} className="py-2 pr-3 text-right font-medium">{m.label}</th>)}
+                  <tr className="border-b border-encre text-left text-[13px] text-gris">
+                    <th className="px-3 py-2.5 font-medium">Date</th>
+                    {MESURES.map((m) => <th key={m.cle} className="px-3 py-2.5 text-right font-medium">{m.court}</th>)}
                   </tr>
                 </thead>
                 <tbody>
-                  {dernieres.map((ligne, i) => (
-                    <tr key={ligne.id ?? i} className="border-b border-slate-100 last:border-0">
-                      <td className="py-2 pr-3 text-slate-500">{ligne.date ? formatDateHeure(ligne.date) : `#${historique.length - i}`}</td>
+                  {derniers.map((ligne, i) => (
+                    <tr key={ligne.id ?? i} className="border-b border-trait last:border-0">
+                      <td className="px-3 py-2.5 text-gris">{ligne.date ? formatDateHeure(ligne.date) : `n° ${historique.length - i}`}</td>
                       {MESURES.map((m) => {
                         const n = niveauMesure(ligne[m.cle], seuils[m.cle], m.absolu);
                         return (
-                          <td key={m.cle} className={`py-2 pr-3 text-right font-medium ${n > 0 ? NIVEAUX[n].texte : "text-slate-800"}`}>
+                          <td key={m.cle} className={`px-3 py-2.5 text-right ${n > 0 ? `font-semibold ${NIVEAUX[n].texte}` : ""}`}>
                             {formatValeur(ligne[m.cle], m.decimales)}
                           </td>
                         );
@@ -79,8 +83,8 @@ export default function Historique() {
               </table>
             </div>
           )}
-        </Carte>
-      </div>
+        </section>
+      </Contenu>
     </>
   );
 }

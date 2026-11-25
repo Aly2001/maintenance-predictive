@@ -4,7 +4,13 @@
 // =====================================================================
 
 export const MACHINE_ID = "machine1";
-export const MACHINE_NOM = "Machine 1 – banc d'essai";
+
+// Textes affichés dans le bandeau de chaque page
+export const MACHINE = {
+  site: "Banc d'essai EILCO",
+  titre: "Machine 1",
+  description: "Ventilateur, capteur MPU-6050 sur le cadre",
+};
 
 // Chemins dans la Realtime Database
 export const CHEMINS = {
@@ -36,10 +42,10 @@ export const STATUTS = {
 
 // Mesures affichées sur le site
 export const MESURES = [
-  { cle: "temperature", label: "Température", unite: "°C", decimales: 1, couleur: "#2563eb" },
-  { cle: "humidite", label: "Humidité", unite: "%", decimales: 0, couleur: "#0d9488" },
-  { cle: "vibration", label: "Vibration (RMS)", unite: "m/s²", decimales: 3, couleur: "#7c3aed" },
-  { cle: "scoreZ", label: "Score d'anomalie", unite: "z", decimales: 2, couleur: "#db2777", absolu: true },
+  { cle: "vibration", label: "Vibration efficace (RMS)", court: "Vibration", unite: "m/s²", decimales: 3 },
+  { cle: "scoreZ", label: "Score d'anomalie", court: "Anomalie", unite: "", decimales: 2, absolu: true },
+  { cle: "temperature", label: "Température", court: "Température", unite: "°C", decimales: 1 },
+  { cle: "humidite", label: "Humidité", court: "Humidité", unite: "%", decimales: 0 },
 ];
 
 // Seuils par défaut (modifiables depuis la page Réglages)

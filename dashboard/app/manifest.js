@@ -6,8 +6,8 @@ export default function manifest() {
     description: "Surveillance vibratoire d'une machine tournante",
     start_url: "/",
     display: "standalone",
-    background_color: "#f1f5f9",
-    theme_color: "#0f172a",
+    background_color: "#dfe2de",
+    theme_color: "#1c2a39",
     lang: "fr",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
   };

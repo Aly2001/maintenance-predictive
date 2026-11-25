@@ -59,3 +59,17 @@ export function formatDateHeure(date) {
 export function etiquette(mesure, index) {
   return mesure?.date ? formatHeure(mesure.date) : `#${index + 1}`;
 }
+
+// "il y a 12 s", "il y a 3 min"… (vide tant que l'horloge n'a pas démarré)
+export function depuis(date, maintenant) {
+  if (!date || !maintenant) return "";
+  const s = Math.max(0, Math.round((maintenant - date) / 1000));
+  if (s < 60) return `il y a ${s} s`;
+  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+  return `à ${formatHeure(date)}`;
+}
+
+// Seuil sans zéros inutiles : 2,8 · 0,07 · 3
+export function formatSeuil(x) {
+  return typeof x === "number" ? String(Number(x.toFixed(3))).replace(".", ",") : "—";
+}

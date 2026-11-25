@@ -1,64 +1,68 @@
 "use client";
 
 import { useMachine } from "@/components/MachineProvider";
-import { EnTete, Carte, Vide } from "@/components/ui";
+import { Plaque, Contenu, Titre, Vide } from "@/components/ui";
 import { NIVEAUX, evaluer } from "@/lib/etat";
 import { formatValeur, formatDateHeure } from "@/lib/donnees";
 
 export default function Alertes() {
   const { historique, seuils } = useMachine();
 
-  // Chaque mesure de l'historique qui dépasse un seuil devient un événement
+  // Chaque relevé qui dépasse un seuil (ou que l'ESP32 signale) devient une ligne du journal
   const evenements = historique
     .map((mesure, i) => ({ mesure, index: i, ...evaluer(mesure, seuils) }))
     .filter((e) => e.niveau > 0)
     .reverse();
-  const nbAlertes = evenements.filter((e) => e.niveau === 2).length;
-  const nbAttention = evenements.filter((e) => e.niveau === 1).length;
+  const comptes = [
+    { niveau: NIVEAUX[2], nombre: evenements.filter((e) => e.niveau === 2).length, libelle: "relevés en alerte" },
+    { niveau: NIVEAUX[1], nombre: evenements.filter((e) => e.niveau === 1).length, libelle: "relevés à surveiller" },
+  ];
 
   return (
     <>
-      <EnTete titre="Alertes" sousTitre={`Analyse des ${historique.length} dernières mesures`} />
+      <Plaque titre="Alertes" description={`Analyse des ${historique.length} derniers relevés`} />
 
-      <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded-2xl bg-red-50 p-4 ring-1 ring-red-200">
-            <p className="text-sm text-red-700">Alertes</p>
-            <p className="mt-1 text-3xl font-bold text-red-700">{nbAlertes}</p>
-          </div>
-          <div className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
-            <p className="text-sm text-amber-700">Attention</p>
-            <p className="mt-1 text-3xl font-bold text-amber-700">{nbAttention}</p>
-          </div>
-        </div>
+      <Contenu className="space-y-7">
+        <dl className="grid grid-cols-2 divide-x divide-trait border-y border-trait">
+          {comptes.map((c) => (
+            <div key={c.libelle} className="px-4 py-4 first:pl-0">
+              <dd className={`font-display text-[46px] font-medium leading-none tabular-nums ${c.nombre > 0 ? c.niveau.texte : "text-gris"}`}>{c.nombre}</dd>
+              <dt className="mt-1 text-sm text-gris">{c.libelle}</dt>
+            </div>
+          ))}
+        </dl>
 
-        <Carte titre="Événements">
+        <section>
+          <Titre>Journal des dépassements</Titre>
           {evenements.length === 0 ? (
-            <Vide>Aucun dépassement de seuil sur les dernières mesures. 👍</Vide>
+            <Vide>Aucun dépassement sur les {historique.length} derniers relevés.</Vide>
           ) : (
-            <ul className="space-y-2">
+            <ol className="border-t border-encre bg-panneau">
               {evenements.map((e) => {
                 const n = NIVEAUX[e.niveau];
                 return (
-                  <li key={e.mesure.id ?? e.index} className={`rounded-xl border p-3 ${n.doux} ${n.bord}`}>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-sm font-semibold ${n.texte}`}>{n.nom}</span>
-                      <span className="text-xs text-slate-500">{e.mesure.date ? formatDateHeure(e.mesure.date) : `Mesure #${e.index + 1}`}</span>
+                  <li key={e.mesure.id ?? e.index} className="grid grid-cols-[auto_1fr] gap-x-4 border-b border-trait px-3 py-3">
+                    <time className="pt-0.5 text-sm tabular-nums text-gris">
+                      {e.mesure.date ? formatDateHeure(e.mesure.date) : `n° ${e.index + 1}`}
+                    </time>
+                    <div>
+                      <p className={`flex items-center gap-2 font-display text-lg font-semibold leading-tight ${n.texte}`}>
+                        <span className={`h-2.5 w-2.5 ${n.zone}`} />{n.titre}
+                      </p>
+                      <p className="mt-0.5 text-[15px] text-[#3c4855]">
+                        {e.causes.map((c) => (c.valeur === null ? c.label : `${c.label} ${formatValeur(c.valeur, c.decimales)}${c.unite ? ` ${c.unite}` : ""}`)).join(", ")}
+                      </p>
                     </div>
-                    <p className="mt-1 text-sm text-slate-700">
-                      {e.causes.map((c) => (c.valeur === null ? c.label : `${c.label} : ${formatValeur(c.valeur, c.decimales)} ${c.unite}`)).join(" · ")}
-                    </p>
                   </li>
                 );
               })}
-            </ul>
+            </ol>
           )}
-        </Carte>
-
-        <p className="text-xs text-slate-500">
-          Pour l&apos;instant, les alertes sont déclenchées par des seuils (page Réglages). Elles seront ensuite complétées par la détection de défauts par analyse vibratoire.
-        </p>
-      </div>
+          <p className="mt-3 max-w-[65ch] text-sm text-gris">
+            Un relevé entre dans le journal quand il dépasse un seuil de la page Réglages, ou quand l&apos;ESP32 lui donne un statut autre que « normal ».
+          </p>
+        </section>
+      </Contenu>
     </>
   );
 }
