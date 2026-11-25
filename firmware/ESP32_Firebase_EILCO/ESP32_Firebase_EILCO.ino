@@ -26,14 +26,14 @@
 //connexion authentifiée à completer
 
 // Insert your network credentials
-#define WIFI_SSID "Livebox-DA50_EXT"
-#define WIFI_PASSWORD "syguVCgzkHaUi7KkhF"
+#include "secrets.h"
+
   
 // Insert Firebase project API Key
-#define API_KEY "AIzaSyCOOXT2nuDWppDgmKtQ6VNTIP8rOPxF7sk"
+
 
 // Insert RTDB URLefine the RTDB URL */
-#define DATABASE_URL "https://maintenance-predictive-52c26-default-rtdb.europe-west1.firebasedatabase.app"
+
 
 //Define Firebase Data object
 FirebaseData fbdo;
