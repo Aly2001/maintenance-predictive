@@ -8,6 +8,10 @@
   (le MPU-6050 est lu directement en I2C, pas de bibliothèque supplémentaire)
 */
 
+// Insert your network credentials
+#include "secrets.h"
+
+
 #include <Arduino.h>
 #if defined(ESP32)
   #include <WiFi.h>
@@ -26,9 +30,6 @@
 //connexion authentifiée à completer
 
 // Insert your network credentials
-#include "secrets.h"
-
-  
 // Insert Firebase project API Key
 
 
@@ -50,15 +51,17 @@ bool signupOK = false;
 #define SCL_PIN     22
 #define DHT_PIN     4
 #define BUZZER_PIN  25
-#define LED_BLEUE   26
-#define LED_JAUNE   27
-#define LED_ROUGE   14
+#define LED_VERTE   26    // verte = normal (c'est la broche de l'ancienne LED bleue)
+#define LED_JAUNE   27    // jaune = avertissement
+#define LED_ROUGE   14    // rouge = alerte (+ buzzer)
 
 // ---------- Paramètres de détection ----------
 #define N_BASELINE      30      // mesures pour apprendre l'état sain (~1 min)
-#define SEUIL_WARN      2.0     // en écarts-types
-#define SEUIL_ALERTE    3.0
-#define TEMP_ALERTE     40.0    // °C, à adapter à ta machine
+// Seuils : valeurs par défaut = celles du dashboard, remplacées par celles de Firebase
+float tempAttention = 40, tempAlerte = 60;
+float vibAttention = 2.8, vibAlerte = 7.1;   // RMS en m/s²
+float zAttention = 2, zAlerte = 3;           // score z
+unsigned long configPrevMillis = 0;
 #define PERIODE_MS      2000    // une mesure + un envoi "live" toutes les 2 s
 #define HISTO_MS        10000   // un point d'historique toutes les 10 s
 
@@ -137,17 +140,37 @@ void majBaseline(float x) {
   m2 += delta * (x - moyenne);
 }
 
+// 0 = normal (verte), 1 = avertissement (jaune), 2 = alerte (rouge + buzzer)
 void afficherEtat(int etat) {
+  digitalWrite(LED_VERTE, etat == 0);
   digitalWrite(LED_JAUNE, etat == 1);
   digitalWrite(LED_ROUGE, etat == 2);
   digitalWrite(BUZZER_PIN, etat == 2);
+}
+
+
+void lireSeuils() {
+  if (!Firebase.RTDB.getJSON(&fbdo, "machine1/config/seuils")) {
+    Serial.println("Seuils non lus : " + fbdo.errorReason());
+    return;
+  }
+  FirebaseJson &json = fbdo.jsonObject();
+  FirebaseJsonData d;
+  if (json.get(d, "temperature/attention") && d.success) tempAttention = d.to<float>();
+  if (json.get(d, "temperature/alerte")    && d.success) tempAlerte    = d.to<float>();
+  if (json.get(d, "vibration/attention")   && d.success) vibAttention  = d.to<float>();
+  if (json.get(d, "vibration/alerte")      && d.success) vibAlerte     = d.to<float>();
+  if (json.get(d, "scoreZ/attention")      && d.success) zAttention    = d.to<float>();
+  if (json.get(d, "scoreZ/alerte")         && d.success) zAlerte       = d.to<float>();
+  Serial.printf("Seuils : T=%.1f/%.1f  RMS=%.2f/%.2f  z=%.1f/%.1f\n",
+                tempAttention, tempAlerte, vibAttention, vibAlerte, zAttention, zAlerte);
 }
 
 void setup() {
   Serial.begin(115200);
 
   pinMode(BUZZER_PIN, OUTPUT);
-  pinMode(LED_BLEUE, OUTPUT);
+  pinMode(LED_VERTE, OUTPUT);
   pinMode(LED_JAUNE, OUTPUT);
   pinMode(LED_ROUGE, OUTPUT);
 
@@ -160,7 +183,7 @@ void setup() {
   Serial.print("Connecting to Wi-Fi");
   while (WiFi.status() != WL_CONNECTED) {
     Serial.print(".");
-    digitalWrite(LED_BLEUE, !digitalRead(LED_BLEUE));
+    digitalWrite(LED_VERTE, !digitalRead(LED_VERTE));
     delay(300);
   }
   Serial.println();
@@ -196,9 +219,13 @@ void setup() {
 void loop() {
   if (Firebase.ready() && signupOK && (millis() - sendDataPrevMillis > PERIODE_MS || sendDataPrevMillis == 0)) {
     sendDataPrevMillis = millis();
+    if (millis() - configPrevMillis > 10000 || configPrevMillis == 0) {
+      configPrevMillis = millis();
+      lireSeuils();   // relit les seuils du dashboard toutes les 10 s
+    }
 
     // ----- Lecture des capteurs -----
-        if (!mpuOk) {
+    if (!mpuOk) {
       mpuOk = initMPU();
       if (mpuOk) Serial.println("MPU-6050 OK");
     }
@@ -223,26 +250,30 @@ void loop() {
 
     if (!mpuOk) {
       libelle = "mpu_absent";
-      digitalWrite(LED_BLEUE, HIGH);
-      if (temp >= TEMP_ALERTE) { etat = 2; libelle = "alerte"; }
+      etat = 1;     // jaune : capteur indisponible, on ne peut pas dire "normal"
+      if (temp >= tempAlerte) { etat = 2; libelle = "alerte"; }
       afficherEtat(etat);
     } else if (!baselineOk) {
       libelle = "apprentissage";
       majBaseline(rms);
-      digitalWrite(LED_BLEUE, !digitalRead(LED_BLEUE));   // clignote pendant l'apprentissage
+      // pendant l'apprentissage : seule la LED verte clignote
+      digitalWrite(LED_JAUNE, LOW);
+      digitalWrite(LED_ROUGE, LOW);
+      digitalWrite(BUZZER_PIN, LOW);
+      digitalWrite(LED_VERTE, !digitalRead(LED_VERTE));
       if (nBase >= N_BASELINE) {
         baselineOk = true;
-        digitalWrite(LED_BLEUE, HIGH);
+        digitalWrite(LED_VERTE, HIGH);
         Serial.printf("Baseline OK : moyenne=%.4f ecart-type=%.4f\n", moyenne, sqrt(m2 / (nBase - 1)));
       }
     } else {
+
       double ecart = max(sqrt(m2 / (nBase - 1)), 0.01);
       z = (rms - moyenne) / ecart;
-      if (z >= SEUIL_ALERTE || temp >= TEMP_ALERTE) etat = 2;
-      else if (z >= SEUIL_WARN) etat = 1;
+      if (z >= zAlerte || rms >= vibAlerte || temp >= tempAlerte) etat = 2;
+      else if (z >= zAttention || rms >= vibAttention || temp >= tempAttention) etat = 1;
       libelle = (etat == 0) ? "normal" : (etat == 1 ? "avertissement" : "alerte");
-      digitalWrite(LED_BLEUE, HIGH);
-      afficherEtat(etat);
+      afficherEtat(etat);   // verte = normal, jaune = avertissement, rouge + buzzer = alerte
     }
 
     Serial.printf("RMS=%.4f z=%.2f T=%.1fC H=%.0f%% -> %s\n", rms, z, temp, hum, libelle);
