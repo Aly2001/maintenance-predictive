@@ -32,7 +32,9 @@ export const CHAMPS = {
 // Valeurs possibles de "statut" envoyé par l'ESP32 → niveau (0 normal, 1 attention, 2 alerte)
 export const STATUTS = {
   normal: 0,
+  apprentissage: 0, // l'ESP32 apprend l'état normal (1re minute après le démarrage)
   attention: 1,
+  mpu_absent: 1, // capteur de vibration non détecté
   avertissement: 1,
   alerte: 2,
   anomalie: 2,
