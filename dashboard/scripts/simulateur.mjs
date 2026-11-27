@@ -25,11 +25,37 @@ if (!process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL) {
 }
 
 try { await signInAnonymously(getAuth(app)); } catch { /* connexion anonyme non activée : pas grave en mode test */ }
+// ---------- Telegram ----------
+const TOKEN = process.env.TELEGRAM_TOKEN;
+const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
+
+async function envoyerTelegram(texte) {
+  if (!TOKEN || !CHAT_ID) {
+    console.warn("TELEGRAM_TOKEN ou TELEGRAM_CHAT_ID absent de .env.local : message non envoyé.");
+    return;
+  }
+  const reponse = await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: CHAT_ID, text: texte }),
+  });
+  const resultat = await reponse.json();
+  console.log(resultat.ok ? "📨 Message Telegram envoyé" : `⚠ Telegram a refusé : ${resultat.description}`);
+}
+
+
 
 const defautForce = process.argv.includes("--defaut");
 const bruit = (amplitude) => (Math.random() - 0.5) * 2 * amplitude;
 const arrondi = (v, d) => Number(v.toFixed(d));
 let compteur = 0;
+let dernierStatut = null; // statut de la mesure précédente
+
+const MESSAGES = {
+  normal: "🟢 Machine 1 : retour à la normale",
+  avertissement: "🟠 Machine 1 : vibration à surveiller",
+  alerte: "🔴 Machine 1 : ALERTE vibration",
+};
 
 async function envoyer() {
   compteur++;
@@ -43,11 +69,19 @@ async function envoyer() {
     humidite: arrondi(47 + bruit(3), 1),
     vibration_rms: vibration,
     score_z: scoreZ,
-    statut: Math.abs(scoreZ) >= 3 ? "anomalie" : "normal",
+    statut: compteur <= 5 ? "apprentissage" : scoreZ >= 3 ? "alerte" : scoreZ >= 2 ? "avertissement" : "normal",
     ts: Math.floor(Date.now() / 1000),
   };
   await set(ref(db, LIVE), mesure);
   await push(ref(db, HISTORIQUE), mesure);
+    // Message Telegram seulement quand le statut change
+  const changement = mesure.statut !== dernierStatut;
+  const debutNormal = mesure.statut === "normal" && (dernierStatut === null || dernierStatut === "apprentissage");
+  if (changement && mesure.statut !== "apprentissage" && !debutNormal) {
+    const heure = new Date().toLocaleTimeString("fr-FR");
+    await envoyerTelegram(`${MESSAGES[mesure.statut]}\nScore z = ${mesure.score_z}, vibration ${mesure.vibration_rms} m/s²\n${heure}`);
+  }
+  dernierStatut = mesure.statut;
   console.log(`${mesure.statut.padEnd(8)} T=${mesure.temperature}°C  H=${mesure.humidite}%  Vrms=${mesure.vibration_rms}  z=${mesure.score_z}`);
 }
 
