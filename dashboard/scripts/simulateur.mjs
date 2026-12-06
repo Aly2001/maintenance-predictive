@@ -79,6 +79,15 @@ async function envoyer() {
   const debutNormal = mesure.statut === "normal" && (dernierStatut === null || dernierStatut === "apprentissage");
   if (changement && mesure.statut !== "apprentissage" && !debutNormal) {
     const heure = new Date().toLocaleTimeString("fr-FR");
+        await push(ref(db, "machine1/alertes"), {
+      ts: mesure.ts,
+      niveau: mesure.statut,
+      precedent: dernierStatut,
+      score_z: mesure.score_z,
+      vibration_rms: mesure.vibration_rms,
+      temperature: mesure.temperature,
+      acquittee: false,
+    });
     await envoyerTelegram(`${MESSAGES[mesure.statut]}\nScore z = ${mesure.score_z}, vibration ${mesure.vibration_rms} m/s²\n${heure}`);
   }
   dernierStatut = mesure.statut;
