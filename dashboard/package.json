@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "simulate": "node --env-file=.env.local scripts/simulateur.mjs"
+    "simulate": "node --env-file=.env.local scripts/simulateur.mjs",
+    "veilleur": "node --env-file=.env.local scripts/veilleur.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",
