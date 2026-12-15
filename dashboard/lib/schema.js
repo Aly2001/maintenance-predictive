@@ -9,7 +9,7 @@ export const MACHINE_ID = "machine1";
 export const MACHINE = {
   site: "Banc d'essai EILCO",
   titre: "Machine 1",
-  description: "Ventilateur, capteur MPU-6050 sur le cadre",
+  description: "Maquette ESP32 : vibrations, température et humidité",
 };
 
 // Chemins dans la Realtime Database
