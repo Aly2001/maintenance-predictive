@@ -51,6 +51,45 @@ const MESSAGES = {
   alerte: "🔴 Machine 1 : ALERTE vibration",
   mpu_absent: "🟠 Machine 1 : capteur de vibration non détecté",
 };
+// ---------- Message détaillé (version B) ----------
+const SITE_URL = process.env.SITE_URL;
+const normales = [];     // dernières vibrations mesurées en fonctionnement normal
+let debutAlerte = null;  // heure de début de l'alerte en cours
+
+const virgule = (v, d) => (typeof v === "number" ? v.toFixed(d).replace(".", ",") : "—");
+const hm = (ts) => new Date(ts * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const dateHeure = (ts) => {
+  const d = ts ? new Date(ts * 1000) : new Date();
+  return `Le ${d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })} à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+};
+
+function construireMessage(mesure, precedent) {
+  const moyenne = normales.length ? normales.reduce((a, b) => a + b, 0) / normales.length : null;
+  const habituelle = moyenne !== null ? ` (normale ≈ ${virgule(moyenne, 2)})` : "";
+  const lien = SITE_URL ? `\nSuivi en direct : ${SITE_URL}` : "";
+  const quand = dateHeure(mesure.ts);
+
+  if (mesure.statut === "alerte") {
+    debutAlerte = mesure.ts ?? Math.floor(Date.now() / 1000);
+    return `🔴 ALERTE – Machine 1 (banc d'essai EILCO)\nVibration anormale : ${virgule(mesure.vibration_rms, 3)} m/s²${habituelle}\nDéfaut probable : balourd ou desserrage\n👉 Arrêter la machine et vérifier les pales et les fixations.${lien}\n${quand}`;
+  }
+  if (mesure.statut === "avertissement") {
+    return `🟠 À SURVEILLER – Machine 1 (banc d'essai EILCO)\nVibration en hausse : ${virgule(mesure.vibration_rms, 3)} m/s²${habituelle}\n👉 Surveiller la machine et prévoir une vérification.${lien}\n${quand}`;
+  }
+  if (mesure.statut === "mpu_absent") {
+    return `🟠 CAPTEUR ABSENT – Machine 1 (banc d'essai EILCO)\nLe capteur de vibration ne répond plus.\n👉 Vérifier le branchement du MPU-6050.${lien}\n${quand}`;
+  }
+
+  // Retour à la normale
+  let resume = "Les vibrations sont revenues à leur niveau habituel.";
+  if (debutAlerte && mesure.ts) {
+    const s = mesure.ts - debutAlerte;
+    const duree = s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
+    resume = `Alerte de ${hm(debutAlerte)} terminée, durée ${duree}.`;
+  }
+  debutAlerte = null;
+  return `🟢 RETOUR À LA NORMALE – Machine 1\n${resume}${lien}\n${quand}`;
+}
 
 console.log("Veilleur lancé : j'écoute machine1/live (Ctrl + C pour arrêter)");
 
@@ -61,6 +100,10 @@ onValue(ref(db, "machine1/live"), (snap) => {
 
   const heure = new Date().toLocaleTimeString("fr-FR");
   console.log(`${heure}  statut=${mesure.statut}  z=${mesure.score_z}  vibration=${mesure.vibration_rms}`);
+    if (mesure.statut === "normal" && typeof mesure.vibration_rms === "number") {
+    normales.push(mesure.vibration_rms);
+    if (normales.length > 20) normales.shift(); // on garde seulement les 20 dernières
+  }
 
     if (mesure.statut !== dernierStatut) {
     console.log(`   >>> changement de statut : ${dernierStatut} → ${mesure.statut}`);
@@ -79,8 +122,7 @@ onValue(ref(db, "machine1/live"), (snap) => {
         acquittee: false,
         source: "veilleur",
       }).catch((e) => console.log(`   ⚠ Alerte non enregistrée : ${e.message}`));
-      envoyerTelegram(`${MESSAGES[mesure.statut]}\nScore z = ${mesure.score_z}, vibration ${mesure.vibration_rms} m/s²\n${heure}`);
-    }
+      envoyerTelegram(construireMessage(mesure, dernierStatut));}
     dernierStatut = mesure.statut;
   }
 });
